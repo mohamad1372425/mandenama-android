@@ -3,9 +3,7 @@ name: Build MandehNama APK
 
 on:
   push:
-    branches:
-      - main
-      - master
+    branches: [ main, master ]
   workflow_dispatch:
 
 permissions:
@@ -14,8 +12,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -34,30 +30,35 @@ jobs:
       - name: Check source archive
         shell: bash
         run: |
-          test -f "MandehNama-Android-Source-Java17-FIX.zip"
-          unzip -t "MandehNama-Android-Source-Java17-FIX.zip"
+          test -f 'MandehNama-Android-Source-Java17-FIX.zip'
+          unzip -t 'MandehNama-Android-Source-Java17-FIX.zip'
 
       - name: Extract source
         shell: bash
         run: |
+          rm -rf app-source
           mkdir -p app-source
-          unzip -q "MandehNama-Android-Source-Java17-FIX.zip" -d app-source
+          unzip -q 'MandehNama-Android-Source-Java17-FIX.zip' -d app-source
 
-      - name: Verify project files
+      - name: Verify project files and Java 17 targets
         shell: bash
         run: |
           test -f app-source/settings.gradle.kts
           test -f app-source/build.gradle.kts
           test -f app-source/app/build.gradle.kts
-          test -s app-source/app/src/main/java/ir/saeedmousavinejad/mandenama/MainActivity.kt
+          test -f app-source/app/src/main/AndroidManifest.xml
+          test -f app-source/app/src/main/java/ir/saeedmousavinejad/mandenama/MainActivity.kt
           grep -q 'sourceCompatibility = JavaVersion.VERSION_17' app-source/app/build.gradle.kts
           grep -q 'targetCompatibility = JavaVersion.VERSION_17' app-source/app/build.gradle.kts
           grep -q 'jvmTarget = "17"' app-source/app/build.gradle.kts
 
-      - name: Build debug APK
+      - name: Build debug APK with full compiler diagnostics
         shell: bash
-        run: |
-          gradle --no-daemon -p app-source clean assembleDebug --stacktrace
+        run: gradle --no-daemon --stacktrace --info --console=plain -p app-source clean assembleDebug
+
+      - name: Verify APK exists
+        shell: bash
+        run: test -s app-source/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
